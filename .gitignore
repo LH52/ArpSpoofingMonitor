@@ -20,3 +20,6 @@ desktop.ini
 
 # Logs
 *.log
+# Saved devices and alerts
+arp-state.json*
+arp-devices.json*
