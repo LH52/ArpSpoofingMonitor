@@ -109,55 +109,6 @@
   color: var(--text-dim);
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-}
-
-thead th {
-  text-align: left;
-  padding: 10px 18px;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
-  border-bottom: 1px solid var(--panel-border);
-  font-weight: 500;
-}
-
-tbody tr {
-  border-bottom: 1px solid var(--panel-border);
-  transition: background 0.15s ease;
-}
-
-tbody tr:last-child { border-bottom: none; }
-tbody tr:hover { background: rgba(255,255,255,0.02); }
-
-tbody tr.flagged {
-  background: rgba(241, 89, 94, 0.08);
-}
-
-td {
-  padding: 10px 18px;
-  vertical-align: middle;
-}
-
-.pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--cyan);
-  display: inline-block;
-  animation: pulse-fade 1.2s ease-out;
-}
-
-@keyframes pulse-fade {
-  0% { box-shadow: 0 0 0 0 rgba(79, 209, 197, 0.5); }
-  100% { box-shadow: 0 0 0 8px rgba(79, 209, 197, 0); }
-}
-
 .badge {
   font-family: var(--font-mono);
   font-size: 0.68rem;
@@ -248,23 +199,61 @@ td {
 .stat-card { min-width: 0; }
 .stat-card .value.small { font-size: 1.25rem; line-height: 1.9rem; }
 .stat-card .detail { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); overflow-wrap: anywhere; }
-td .badge { margin-left: 8px; }
-.badge.private { color: var(--text-dim); border: 1px solid var(--panel-border); }
 .log-entry.warning { color: var(--amber); }
 .log-entry.past { color: var(--text-dim); }
 .log-entry .time { flex: none; }
 .log-entry span:last-child { min-width: 0; overflow-wrap: anywhere; }
 
-@media (max-width: 900px) {
-  .app { padding: 20px 16px 40px; }
-  /* The table becomes one card per device. */
-  table, tbody, tr, td { display: block; }
-  thead { display: none; }
-  tbody tr { padding: 10px 18px; }
-  td { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; padding: 3px 0; overflow-wrap: anywhere; }
-  td::before { content: attr(data-label); margin-right: auto; padding-right: 12px; color: var(--text-dim); font-size: 0.75rem; }
-}
+/* ---------- Devices ---------- */
+.network { margin: -12px 0 24px; color: var(--text-dim); font: 0.8rem/1.6 var(--font-mono); }
+.stat-card .value small { font-size: 0.9rem; color: var(--text-dim); font-weight: 400; }
+.with-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.filter { display: flex; gap: 4px; }
+.filter button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--text-dim); font: 0.8rem var(--font-mono); cursor: pointer; }
+.filter button[aria-pressed=true] { background: var(--panel-border); color: var(--text); }
+.devices { list-style: none; margin: 0; padding: 0; }
+.device { border-bottom: 1px solid var(--panel-border); }
+.device:last-child { border-bottom: 0; }
+.device.flagged { background: rgba(241, 89, 94, 0.08); }
+.summary { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 18px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.summary:hover { background: rgba(255, 255, 255, 0.03); }
+.summary:focus-visible, .filter button:focus-visible, .details button:focus-visible, .rename input:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.dot { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-dim); }
+.dot.on { background: var(--cyan); border-color: var(--cyan); }
+.who { flex: 1; min-width: 0; }
+.who b, .who span, .where b, .where span { display: block; overflow-wrap: anywhere; }
+.who span, .where span { color: var(--text-dim); font-size: 0.82rem; line-height: 1.4; }
+.tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.where { flex: none; text-align: right; font-family: var(--font-mono); font-size: 0.85rem; }
+.where b { font-weight: 500; }
+.details { padding: 4px 18px 20px 41px; display: grid; gap: 18px; }
+.activity { display: flex; align-items: flex-end; gap: 2px; height: 48px; }
+.activity i { flex: 1; min-width: 0; background: var(--cyan); border-radius: 1px; }
+.axis { display: flex; justify-content: space-between; margin-top: 4px; color: var(--text-dim); font-size: 0.75rem; }
+.details dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(45%, 220px), 1fr)); gap: 14px 24px; }
+.details dt { color: var(--text-dim); font-size: 0.78rem; }
+.details dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.details small { display: block; color: var(--text-dim); font-size: 0.78rem; line-height: 1.4; }
+.details small.inline { display: inline; }
+.details button { min-height: 44px; padding: 0 16px; border: 1px solid var(--text-dim); border-radius: 6px; background: none; color: var(--text); font: 0.85rem var(--font-display); cursor: pointer; }
+.details button:disabled { opacity: 0.6; }
+.ports { display: grid; justify-items: start; gap: 10px; }
+.ports p { margin: 0; }
+.ports p:empty { display: none; }
+.ports ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ports li { padding: 6px 12px; border: 1px solid var(--panel-border); border-radius: 6px; font-size: 0.85rem; }
+.ports li.risky { border-color: var(--amber); color: var(--amber); }
+.rename { display: flex; flex-wrap: wrap; gap: 8px; }
+.rename input { flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--text-dim); border-radius: 6px; background: var(--bg); color: var(--text); font: 1rem var(--font-display); }
+.events { max-height: 420px; overflow-y: auto; }
+.log-entry.event { color: var(--text-dim); }
+.log-entry.event b { color: var(--text); font-weight: 500; }
+.log-entry.event.new b { color: var(--amber); }
+
 @media (max-width: 560px) {
+  .app { padding: 20px 14px 40px; }
+  .summary { padding: 10px 14px; gap: 10px; }
+  .details { padding: 4px 14px 18px; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .stat-card.gateway { grid-column: 1 / -1; order: -1; }
 }

@@ -1,12 +1,13 @@
 import os
+import time
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from scripts.arp_sniffer import detector, status
+from scripts.arp_sniffer import detector, discovery, inventory, status
 from server.access import Access, load_pin
 
 # Other names are refused, so a web page can't reach the monitor by pointing its own domain here.
@@ -37,7 +38,29 @@ def from_dashboard(x_arp_monitor: str = Header(default="")):
 
 @app.get("/api/status", dependencies=[Depends(allowed)])
 def get_status():
-    return {**status, **detector.snapshot()}
+    snapshot = detector.snapshot()
+    for d in snapshot["devices"]:
+        d["info"] = inventory.describe(d["mac"])
+    return {**status, **snapshot, "events": inventory.recent_events(), "now": time.time()}
+
+
+class Nickname(BaseModel):
+    nickname: str = Field(max_length=40)
+
+
+@app.post("/api/devices/{mac}/name", dependencies=[Depends(allowed), Depends(from_dashboard)])
+def rename(mac: str, body: Nickname):
+    if not inventory.rename(mac, body.nickname):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
+@app.post("/api/devices/{mac}/ports", dependencies=[Depends(allowed), Depends(from_dashboard)])
+def ports(mac: str):
+    found = discovery.check_ports(mac.lower())
+    if found is None:
+        raise HTTPException(404)
+    return found
 
 
 @app.post("/api/alerts/{alert_id}/dismiss", dependencies=[Depends(allowed), Depends(from_dashboard)])

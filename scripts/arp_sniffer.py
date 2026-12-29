@@ -1,4 +1,5 @@
 """Listens for ARP packets and passes them to the detector."""
+import ipaddress
 import os
 import queue
 import shlex
@@ -11,14 +12,18 @@ import time
 from scapy.all import ARP, Ether, conf, get_if_addr, get_if_hwaddr, sniff
 
 from scripts.detector import Detector
+from scripts.discovery import FILTER, Discovery, find_vendor, wifi_signal
+from scripts.inventory import Inventory
 
 IFACE = os.environ.get("ARP_IFACE")              # empty: the interface that leads to the internet
 STATE_FILE = os.environ.get("ARP_STATE_FILE", "arp-state.json")
+INVENTORY_FILE = os.path.join(os.path.dirname(STATE_FILE), "arp-devices.json")
+ACTIVE = os.environ.get("ARP_DISCOVERY", "1") == "1"   # 0: only listen, never ask
 ALERT_COMMAND = os.environ.get("ARP_ALERT_COMMAND")  # run for each critical alert; the message is on standard input
 
 lookups = queue.Queue(maxsize=200)
 outgoing = queue.Queue(maxsize=50)
-status = {"iface": None, "listening": False, "error": None}
+status = {"iface": None, "listening": False, "error": None, "subnet": None, "own_ip": None, "signal": None}
 
 
 def report(alert):
@@ -31,6 +36,8 @@ def report(alert):
 
 
 detector = Detector(STATE_FILE, report)
+inventory = Inventory(INVENTORY_FILE, lookup=find_vendor)
+discovery = Discovery(inventory, detector)
 
 
 def send_alerts():
@@ -80,7 +87,9 @@ def look_up_names():
     # Slow, so it has its own thread: a lookup must never hold up the packets.
     while True:
         ip, mac = lookups.get()
-        detector.set_hostname(ip, mac, get_hostname(ip))
+        name = get_hostname(ip)
+        detector.set_hostname(ip, mac, name)
+        inventory.learn(mac, name=name, source="dns")
 
 
 def want_name(ip):
@@ -94,6 +103,10 @@ def want_name(ip):
 
 def handle_packet(packet):
     if not packet.haslayer(ARP):
+        try:
+            discovery.handle(packet)
+        except Exception as e:   # a malformed announcement must not stop the watch
+            print(f"Skipped an announcement: {type(e).__name__}", flush=True)
         return
     arp = packet[ARP]
     if arp.op not in (1, 2) or arp.ptype != 0x0800:
@@ -101,6 +114,11 @@ def handle_packet(packet):
     frame_mac = packet[Ether].src if packet.haslayer(Ether) else None
     if detector.observe(arp.psrc, arp.hwsrc, frame_mac, is_reply=arp.op == 2):
         want_name(arp.psrc)
+    # Forged claims stay out of the device list: only the address the detector accepts is recorded.
+    d = detector.devices.get(arp.psrc)
+    if d and d["mac"] == arp.hwsrc.lower():
+        inventory.seen(d["mac"], arp.psrc)
+        inventory.learn(d["mac"], name=d["hostname"], source="dns")   # may have been found before the device was seen here
 
 
 def find_network():
@@ -111,6 +129,16 @@ def find_network():
         return None
     _, _, gateway, iface, *_ = min(routes, key=lambda r: r[5])
     return iface, gateway, get_if_addr(iface), get_if_hwaddr(iface)
+
+
+def find_subnet(iface, own_ip):
+    """This computer's own network, from the routing table."""
+    for net, mask, gateway, name, *_ in conf.route.routes:
+        if str(name) == str(iface) and gateway == "0.0.0.0" and 0 < mask < 0xFFFFFFFF:
+            network = ipaddress.ip_network((net, bin(mask).count("1")), strict=False)
+            if ipaddress.ip_address(own_ip) in network and not network.is_multicast:
+                return network
+    return None
 
 
 def kernel_mac(ip, iface, path="/proc/net/arp"):
@@ -140,8 +168,11 @@ def watch_system(iface, stop):
             mac = kernel_mac(gateway, iface)
             if mac and detector.observe(gateway, mac, count=False):
                 want_name(gateway)
+            status["signal"] = wifi_signal(iface)
+            inventory.tick()
             if time.monotonic() - last_save > 60:
                 detector.save()
+                inventory.save()
                 last_save = time.monotonic()
         except Exception as e:   # this thread has to outlive a network hiccup
             print(f"Check failed: {e}", flush=True)
@@ -167,10 +198,13 @@ def start_sniffing():
             print(f"Listening on {iface}, gateway {gateway}", flush=True)
             stop = threading.Event()
             threading.Thread(target=watch_system, args=(iface, stop), daemon=True).start()
-            status.update(iface=str(iface), listening=True, error=None)
+            subnet = find_subnet(iface, own_ip)
+            status.update(iface=str(iface), listening=True, error=None, subnet=str(subnet) if subnet else None, own_ip=own_ip)
+            if ACTIVE and subnet:
+                threading.Thread(target=discovery.run, args=((str(iface), subnet, own_ip, own_mac), stop), daemon=True).start()
             try:
                 while not stop.is_set():
-                    sniff(iface=iface, filter="arp", prn=handle_packet, store=False, timeout=30)
+                    sniff(iface=iface, filter=FILTER, prn=handle_packet, store=False, timeout=30)
             finally:
                 stop.set()
         except Exception as e:

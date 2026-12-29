@@ -71,6 +71,13 @@ class Detector:
             self._alert("gateway", "critical", ip, mac, trusted,
                         "is pretending to be the router. It may be able to read this network's traffic")
 
+    def dhcp_server(self, ip, mac):
+        """Someone handed out network settings. That should be the router, or the one server seen before."""
+        with self.lock:
+            if not self.gateway_ip or mac == self.own_mac or ip == self.gateway_ip or mac == self.trusted.get(self.gateway_ip):
+                return
+            self._alert("dhcp", "warning", ip, mac, None, "is handing out network settings, which is normally the router's job")
+
     def _check_volume(self, ip, mac, is_reply, now):
         if mac == self.trusted.get(self.gateway_ip):
             return   # routers may answer for other addresses
