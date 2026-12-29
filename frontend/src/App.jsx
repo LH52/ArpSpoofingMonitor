@@ -1,59 +1,82 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import './App.css';
 
-const API_URL = 'http://localhost:8000/devices';
 const POLL_INTERVAL = 2000;
 
+const pad = n => String(n).padStart(2, '0');
+function when(seconds) {
+  const d = new Date(seconds * 1000);
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${time.slice(0, 5)}`;
+}
+const byAddress = ip => ip.split('.').reduce((n, part) => n * 256 + Number(part), 0);
+
+const post = (path, body) => fetch(path, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'X-ARP-Monitor': '1' },
+  body: body && JSON.stringify(body),
+});
+
 function App() {
-  const [devices, setDevices] = useState([]);
+  const [data, setData] = useState(null);
   const [connected, setConnected] = useState(false);
-  const [alertLog, setAlertLog] = useState([]);
-  const prevCounts = useRef({});
 
-  useEffect(() => {
-    const poll = async () => {
-      try {
-        const res = await fetch(API_URL);
-        const data = await res.json();
-
-        // Detect new alerts by comparing against what we've already logged
-        data.forEach(d => {
-          if (d.alert && prevCounts.current[d.ip] !== d.alert) {
-            setAlertLog(prev => [
-              { ip: d.ip, message: d.alert, time: new Date().toLocaleTimeString() },
-              ...prev
-            ].slice(0, 20));
-            prevCounts.current[d.ip] = d.alert;
-          }
-        });
-
-        setDevices(data);
-        setConnected(true);
-      } catch (err) {
-        setConnected(false);
-      }
-    };
-
-    poll();
-    const id = setInterval(poll, POLL_INTERVAL);
-    return () => clearInterval(id);
+  const poll = useCallback(async () => {
+    try {
+      const res = await fetch('/api/status');
+      if (!res.ok) throw new Error(res.status);
+      setData(await res.json());
+      setConnected(true);
+    } catch {
+      setConnected(false);
+    }
   }, []);
 
-  const alertCount = devices.filter(d => d.alert).length;
-  const gatewayCount = devices.filter(d => d.is_gateway).length;
+  useEffect(() => {
+    const first = setTimeout(poll, 0);
+    const id = setInterval(poll, POLL_INTERVAL);
+    return () => { clearTimeout(first); clearInterval(id); };
+  }, [poll]);
+
+  const devices = [...(data?.devices ?? [])].sort((a, b) => b.is_gateway - a.is_gateway || byAddress(a.ip) - byAddress(b.ip));
+  const alerts = data?.alerts ?? [];
+  const active = alerts.filter(a => a.active);
+  const listening = connected && data?.listening;
+
+  const dismiss = async a => { await post(`/api/alerts/${a.id}/dismiss`); poll(); };
+  const trust = async a => {
+    if (!confirm(`Only do this if you replaced your router.\n\nTrust ${a.mac} as the router from now on?`)) return;
+    await post('/api/gateway', { mac: a.mac });
+    poll();
+  };
 
   return (
     <div className="app">
       <header className="header">
         <div>
           <h1>ARP Monitor</h1>
-          <div className="subtitle">passive network watch // {devices.length} devices tracked</div>
+          <div className="subtitle">passive network watch // {data?.iface ?? 'no interface'}</div>
         </div>
-        <div className="status">
-          <span className={`status-dot ${connected ? '' : 'offline'}`} />
-          {connected ? 'listening' : 'disconnected'}
+        <div className="status" role="status">
+          <span className={`status-dot ${listening ? '' : 'offline'}`} />
+          {!connected ? 'disconnected' : listening ? 'listening' : data?.error || 'starting'}
         </div>
       </header>
+
+      {active.map(a => (
+        <section className={`alarm ${a.severity}`} key={a.id} role="alert">
+          <div>
+            <b>{a.severity === 'critical' ? 'Possible ARP spoofing' : 'Unusual ARP traffic'}{a.ip && ` on ${a.ip}`}</b>
+            <p>{a.message}{a.expected && ` Expected ${a.expected}.`}</p>
+          </div>
+          <div className="actions">
+            {a.kind === 'gateway' && <button onClick={() => trust(a)}>I replaced my router</button>}
+            <button onClick={() => dismiss(a)}>Dismiss</button>
+          </div>
+        </section>
+      ))}
 
       <div className="stats">
         <div className="stat-card">
@@ -62,15 +85,12 @@ function App() {
         </div>
         <div className="stat-card gateway">
           <div className="label">Gateway</div>
-          <div className="value">{gatewayCount ? '1' : '—'}</div>
+          <div className="value small">{data?.gateway_ip ?? '—'}</div>
+          <div className="detail">{data?.gateway_mac ?? 'not seen yet'}</div>
         </div>
-        <div className="stat-card alert">
+        <div className={`stat-card ${active.length ? 'alert' : ''}`}>
           <div className="label">Active alerts</div>
-          <div className="value">{alertCount}</div>
-        </div>
-        <div className="stat-card">
-          <div className="label">Poll interval</div>
-          <div className="value">{POLL_INTERVAL / 1000}s</div>
+          <div className="value">{active.length}</div>
         </div>
       </div>
 
@@ -81,29 +101,24 @@ function App() {
         ) : (
           <table>
             <thead>
-              <tr>
-                <th></th>
-                <th>IP Address</th>
-                <th>MAC Address</th>
-                <th>First seen</th>
-                <th>Last seen</th>
-                <th>Packets</th>
-                <th></th>
-              </tr>
+              <tr><th>IP Address</th><th>Name</th><th>MAC Address</th><th>First seen</th><th>Last seen</th><th>Packets</th></tr>
             </thead>
             <tbody>
               {devices.map(d => (
                 <tr key={d.ip} className={d.alert ? 'flagged' : ''}>
-                  <td><span className="pulse-dot" /></td>
-                  <td>{d.ip}</td>
-                  <td>{d.mac}</td>
-                  <td>{d.first_seen}</td>
-                  <td>{d.last_seen}</td>
-                  <td>{d.count}</td>
-                  <td>
+                  <td data-label="IP address">
+                    {d.ip}
                     {d.is_gateway && <span className="badge gateway">gateway</span>}
-                    {d.alert && <span className="badge alert">spoofed</span>}
+                    {d.alert && <span className="badge alert">alert</span>}
                   </td>
+                  <td data-label="Name">{d.hostname ?? '…'}</td>
+                  <td data-label="MAC address">
+                    {d.mac}
+                    {d.private_mac && <span className="badge private" title="Made up by the device for privacy. Phones do this.">random</span>}
+                  </td>
+                  <td data-label="First seen">{when(d.first_seen)}</td>
+                  <td data-label="Last seen">{when(d.last_seen)}</td>
+                  <td data-label="Packets">{d.count}</td>
                 </tr>
               ))}
             </tbody>
@@ -111,13 +126,13 @@ function App() {
         )}
       </div>
 
-      {alertLog.length > 0 && (
+      {alerts.length > 0 && (
         <div className="panel">
           <div className="panel-header">Alert log</div>
-          {alertLog.map((a, i) => (
-            <div className="log-entry" key={i}>
-              <span className="time">{a.time}</span>
-              <span>{a.ip} — {a.message}</span>
+          {alerts.map(a => (
+            <div className={`log-entry ${a.severity} ${a.active ? '' : 'past'}`} key={a.id}>
+              <span className="time">{when(a.first)}</span>
+              <span>{a.ip && `${a.ip}: `}{a.message}{a.times > 1 && ` Seen ${a.times} times.`}</span>
             </div>
           ))}
         </div>

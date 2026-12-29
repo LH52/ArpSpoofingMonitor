@@ -60,7 +60,7 @@
 /* ---------- Stat cards ---------- */
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   margin-bottom: 28px;
 }
@@ -202,7 +202,59 @@ td {
 .log-entry:last-child { border-bottom: none; }
 .log-entry .time { color: var(--text-dim); }
 
-@media (max-width: 700px) {
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .app { padding: 20px; }
+/* ---------- Alarm banner ---------- */
+.alarm {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border: 1px solid var(--amber);
+  border-radius: 6px;
+  background: rgba(240, 169, 61, 0.1);
 }
+.alarm.critical { border-color: var(--red); background: rgba(241, 89, 94, 0.14); }
+.alarm > div:first-child { flex: 1 1 320px; min-width: 0; }
+.alarm p { margin: 4px 0 0; font-size: 0.9rem; line-height: 1.45; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--text-dim);
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.actions button:hover { border-color: var(--text); }
+.actions button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.stats { margin-top: 14px; }
+.stat-card { min-width: 0; }
+.stat-card .value.small { font-size: 1.25rem; line-height: 1.9rem; }
+.stat-card .detail { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); overflow-wrap: anywhere; }
+td .badge { margin-left: 8px; }
+.badge.private { color: var(--text-dim); border: 1px solid var(--panel-border); }
+.log-entry.warning { color: var(--amber); }
+.log-entry.past { color: var(--text-dim); }
+.log-entry .time { flex: none; }
+.log-entry span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .app { padding: 20px 16px 40px; }
+  /* The table becomes one card per device. */
+  table, tbody, tr, td { display: block; }
+  thead { display: none; }
+  tbody tr { padding: 10px 18px; }
+  td { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; padding: 3px 0; overflow-wrap: anywhere; }
+  td::before { content: attr(data-label); margin-right: auto; padding-right: 12px; color: var(--text-dim); font-size: 0.75rem; }
+}
+@media (max-width: 560px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .stat-card.gateway { grid-column: 1 / -1; order: -1; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
