@@ -202,6 +202,17 @@ td {
 .log-entry:last-child { border-bottom: none; }
 .log-entry .time { color: var(--text-dim); }
 
+/* ---------- PIN ---------- */
+.pin { max-width: 320px; margin: 18vh auto 0; padding: 0 20px; display: grid; gap: 14px; }
+.pin h1 { margin: 0; font-size: 1.6rem; }
+.pin label { display: grid; gap: 6px; color: var(--text-dim); }
+.pin input { min-height: 52px; padding: 0 14px; border: 1px solid var(--text-dim); border-radius: 6px; background: var(--panel); color: var(--text); font: 1.3rem var(--font-mono); letter-spacing: 0.15em; width: 100%; }
+.pin input:focus-visible { outline: 2px solid var(--cyan); }
+.pin p { margin: 0; color: var(--red); }
+.pin p:empty { display: none; }
+.pin button { min-height: 48px; border: 0; border-radius: 6px; background: var(--cyan); color: var(--bg); font: 600 1rem var(--font-display); cursor: pointer; }
+.pin button:disabled { opacity: 0.5; }
+
 /* ---------- Alarm banner ---------- */
 .alarm {
   display: flex;

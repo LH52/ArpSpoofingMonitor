@@ -13,32 +13,54 @@ function when(seconds) {
 }
 const byAddress = ip => ip.split('.').reduce((n, part) => n * 256 + Number(part), 0);
 
+const savedPin = () => localStorage.getItem('pin') ?? '';
 const post = (path, body) => fetch(path, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'X-ARP-Monitor': '1' },
+  headers: { 'Content-Type': 'application/json', 'X-ARP-Monitor': '1', 'X-Pin': savedPin() },
   body: body && JSON.stringify(body),
 });
+
+function PinForm({ problem, onDone }) {
+  const [pin, setPin] = useState('');
+  return (
+    <form className="pin" onSubmit={e => { e.preventDefault(); localStorage.setItem('pin', pin.trim()); setPin(''); onDone(); }}>
+      <h1>ARP Monitor</h1>
+      <label>PIN<input type="password" inputMode="numeric" autoComplete="current-password" autoFocus value={pin} onChange={e => setPin(e.target.value)} /></label>
+      <p role="alert">{problem}</p>
+      <button disabled={!pin.trim()}>Open</button>
+    </form>
+  );
+}
 
 function App() {
   const [data, setData] = useState(null);
   const [connected, setConnected] = useState(false);
+  const [locked, setLocked] = useState(null);   // null, or why the PIN form shows
 
   const poll = useCallback(async () => {
     try {
-      const res = await fetch('/api/status');
+      const res = await fetch('/api/status', { headers: { 'X-Pin': savedPin() } });
+      if (res.status === 401 || res.status === 429) {
+        setLocked(res.status === 429 ? 'Too many wrong tries. Wait 5 minutes.' : savedPin() ? 'Wrong PIN.' : '');
+        localStorage.removeItem('pin');
+        return;
+      }
       if (!res.ok) throw new Error(res.status);
       setData(await res.json());
       setConnected(true);
+      setLocked(null);
     } catch {
       setConnected(false);
     }
   }, []);
 
+  const asking = locked !== null;
   useEffect(() => {
+    if (asking) return;
     const first = setTimeout(poll, 0);
     const id = setInterval(poll, POLL_INTERVAL);
     return () => { clearTimeout(first); clearInterval(id); };
-  }, [poll]);
+  }, [poll, asking]);
 
   const devices = [...(data?.devices ?? [])].sort((a, b) => b.is_gateway - a.is_gateway || byAddress(a.ip) - byAddress(b.ip));
   const alerts = data?.alerts ?? [];
@@ -51,6 +73,8 @@ function App() {
     await post('/api/gateway', { mac: a.mac });
     poll();
   };
+
+  if (asking) return <PinForm problem={locked} onDone={poll} />;
 
   return (
     <div className="app">
