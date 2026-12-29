@@ -39,7 +39,7 @@ function App() {
 
   const poll = useCallback(async () => {
     try {
-      const res = await fetch('/api/status', { headers: { 'X-Pin': savedPin() } });
+      const res = await fetch('api/status', { headers: { 'X-Pin': savedPin() } });
       if (res.status === 401 || res.status === 429) {
         setLocked(res.status === 429 ? 'Too many wrong tries. Wait 5 minutes.' : savedPin() ? 'Wrong PIN.' : '');
         localStorage.removeItem('pin');
@@ -67,10 +67,10 @@ function App() {
   const active = alerts.filter(a => a.active);
   const listening = connected && data?.listening;
 
-  const dismiss = async a => { await post(`/api/alerts/${a.id}/dismiss`); poll(); };
+  const dismiss = async a => { await post(`api/alerts/${a.id}/dismiss`); poll(); };
   const trust = async a => {
     if (!confirm(`Only do this if you replaced your router.\n\nTrust ${a.mac} as the router from now on?`)) return;
-    await post('/api/gateway', { mac: a.mac });
+    await post('api/gateway', { mac: a.mac });
     poll();
   };
 

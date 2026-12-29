@@ -16,11 +16,15 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS)
 
 
+BEHIND_PROXY = os.environ.get("ARP_BEHIND_PROXY") == "1"
 access = Access(load_pin(os.environ.get("ARP_PIN_FILE")))
 
 
 def allowed(request: Request, x_pin: str = Header(default="")):
-    problem = access.check(request.client.host, x_pin)
+    address = request.client.host
+    if BEHIND_PROXY and address == "127.0.0.1":
+        address = request.headers.get("x-forwarded-for", address).split(",")[-1].strip()
+    problem = access.check(address, x_pin)
     if problem:
         raise HTTPException(problem)
 

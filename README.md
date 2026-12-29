@@ -44,6 +44,7 @@ Tests: `venv/bin/python -m unittest`
 | `ARP_HOST`, `ARP_PORT` | `127.0.0.1`, `8000` | Where the dashboard is served. `0.0.0.0` opens it to the network, which needs a PIN |
 | `ARP_PIN_FILE` | | File with the dashboard's PIN. If it doesn't exist, it is made with a random one. The PIN isn't encrypted on the way, so prefer a VPN such as Tailscale |
 | `ARP_ALLOWED_HOSTS` | | Extra names or addresses the dashboard may be opened by, separated by commas |
+| `ARP_BEHIND_PROXY` | | `1` if a proxy on this computer, such as `tailscale serve`, passes on visitors. Wrong PINs then count per visitor |
 | `ARP_STATE_FILE` | `arp-state.json` | Known devices, alerts and the router's address |
 | `ARP_ALERT_COMMAND` | | Command to run for each critical alert, such as a script that sends an email. The message is on standard input |
 
