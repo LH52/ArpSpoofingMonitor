@@ -47,4 +47,5 @@ class Access:
             return 0
         if pin:   # opening the page without a PIN yet is not a guess
             self.fails[address] = (tries + 1, now)
+            print(f"SECURITY wrong-pin {ip}", flush=True)   # for whoever watches the log
         return 401
