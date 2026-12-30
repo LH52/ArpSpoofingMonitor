@@ -61,11 +61,15 @@ Tests: `venv/bin/python -m unittest`
 | `ARP_STATE_FILE` | `arp-state.json` | Alerts and the router's address. What is known about devices goes in `arp-devices.json` next to it |
 | `ARP_DISCOVERY` | `1` | `0` to never send anything, only listen |
 | `ARP_ALERT_COMMAND` | | Command to run for each critical alert, such as a script that sends an email. The message is on standard input |
+| `ARP_SUMMARY_FILE` | | Writes a small JSON file every 10 seconds for other programs: device names, new devices, alerts and how many devices are online |
+
+Wrong PINs are printed as `SECURITY wrong-pin <address>`, so a program that reads the log can act on them.
 
 ## Files
 
 - `scripts/detector.py`: decides what is suspicious
 - `scripts/discovery.py`: finds devices and reads their announcements
 - `scripts/inventory.py`: remembers what is known about each device
+- `scripts/summary.py`: writes the summary for other programs
 - `scripts/arp_sniffer.py`: captures packets and looks up names
 - `server/main.py`: API and dashboard

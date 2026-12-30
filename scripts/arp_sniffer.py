@@ -11,6 +11,7 @@ import time
 
 from scapy.all import ARP, Ether, conf, get_if_addr, get_if_hwaddr, sniff
 
+from scripts import summary
 from scripts.detector import Detector
 from scripts.discovery import FILTER, Discovery, find_vendor, wifi_signal
 from scripts.inventory import Inventory
@@ -19,6 +20,7 @@ IFACE = os.environ.get("ARP_IFACE")              # empty: the interface that lea
 STATE_FILE = os.environ.get("ARP_STATE_FILE", "arp-state.json")
 INVENTORY_FILE = os.path.join(os.path.dirname(STATE_FILE), "arp-devices.json")
 ACTIVE = os.environ.get("ARP_DISCOVERY", "1") == "1"   # 0: only listen, never ask
+SUMMARY_FILE = os.environ.get("ARP_SUMMARY_FILE")    # empty: no summary for other programs
 ALERT_COMMAND = os.environ.get("ARP_ALERT_COMMAND")  # run for each critical alert; the message is on standard input
 
 lookups = queue.Queue(maxsize=200)
@@ -170,6 +172,8 @@ def watch_system(iface, stop):
                 want_name(gateway)
             status["signal"] = wifi_signal(iface)
             inventory.tick()
+            if SUMMARY_FILE:
+                summary.write(SUMMARY_FILE, detector, inventory, time.time)
             if time.monotonic() - last_save > 60:
                 detector.save()
                 inventory.save()
